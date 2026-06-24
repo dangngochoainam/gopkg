@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pkg/rabbitmqhelper — walkthrough</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a22;
+    --panel-2: #1c2230;
+    --border: #2a3142;
+    --text: #e6e8ee;
+    --muted: #9aa3b2;
+    --accent: #7cc4ff;
+    --accent-2: #ffb86b;
+    --green: #8fd694;
+    --red: #ff8a8a;
+    --code-bg: #0b0d12;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  body {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    min-height: 100vh;
+  }
+  /* sidebar */
+  nav.toc {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    background: var(--panel);
+    padding: 24px 18px;
+  }
+  nav.toc h2 {
+    margin: 0 0 12px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  nav.toc a {
+    display: block;
+    padding: 6px 10px;
+    color: var(--text);
+    text-decoration: none;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  nav.toc a:hover { background: var(--panel-2); color: var(--accent); }
+  nav.toc .group { margin-top: 14px; }
+  nav.toc .group-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 4px 10px;
+  }
+  /* main */
+  main {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 48px 40px 96px;
+  }
+  h1 {
+    font-size: 30px;
+    margin: 0 0 8px;
+    letter-spacing: -0.01em;
+  }
+  h1 .pkg { color: var(--accent); font-family: var(--mono); }
+  h2 {
+    margin: 56px 0 14px;
+    font-size: 22px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+  h3 {
+    margin: 32px 0 10px;
+    font-size: 17px;
+    color: var(--accent-2);
+  }
+  h4 {
+    margin: 18px 0 6px;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  p { margin: 0 0 14px; }
+  .lead { color: var(--muted); font-size: 16px; max-width: 70ch; }
+  code {
+    font-family: var(--mono);
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 13px;
+    color: #ffd7a8;
+    border: 1px solid var(--border);
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.55;
+    color: #d9e1ec;
+  }
+  pre code { background: none; border: none; padding: 0; color: inherit; font-size: 13px; }
+  ul, ol { padding-left: 22px; margin: 0 0 14px; }
+  li { margin: 4px 0; }
+  /* file card */
+  .file {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 22px 26px;
+    margin: 24px 0;
+  }
+  .file header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .file header .name {
+    font-family: var(--mono);
+    font-size: 18px;
+    color: var(--accent);
+  }
+  .file header .tag {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 8px;
+  }
+  .file .role {
+    color: var(--muted);
+    font-style: italic;
+    margin: 0 0 12px;
+  }
+  /* facts grid */
+  .facts {
+    display: grid;
+    grid-template-columns: 130px 1fr;
+    row-gap: 8px;
+    column-gap: 18px;
+    margin: 12px 0 14px;
+    padding: 12px 14px;
+    background: var(--panel-2);
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  .facts .k { color: var(--muted); text-transform: uppercase; font-size: 11px; letter-spacing: 0.08em; align-self: center; }
+  .facts .v { }
+  /* talks-to */
+  .talks {
+    border-top: 1px solid var(--border);
+    margin-top: 14px;
+    padding-top: 14px;
+  }
+  .talks ul { margin: 0; }
+  /* diagram */
+  .diagram {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 22px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.5;
+    color: #d9e1ec;
+    overflow-x: auto;
+    white-space: pre;
+    margin: 16px 0 28px;
+  }
+  /* trace cards */
+  .trace {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    padding: 18px 22px;
+    margin: 14px 0;
+  }
+  .trace.alt { border-left-color: var(--accent-2); }
+  .trace h3 { margin-top: 0; }
+  .callout {
+    background: rgba(124, 196, 255, 0.06);
+    border: 1px solid rgba(124, 196, 255, 0.25);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 16px 0;
+    color: var(--text);
+    font-size: 14px;
+  }
+  .callout strong { color: var(--accent); }
+  hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
+  /* responsive */
+  @media (max-width: 900px) {
+    body { grid-template-columns: 1fr; }
+    nav.toc { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    main { padding: 32px 20px 64px; }
+  }
+</style>
+</head>
+<body>
+<nav class="toc">
+  <h2>Contents</h2>
+  <a href="#top">Overview</a>
+  <a href="#bigpicture">Big picture</a>
+  <div class="group">
+    <div class="group-label">File-by-file</div>
+    <a href="#f-rabbitmq">rabbitmq.go</a>
+    <a href="#f-options">options.go</a>
+    <a href="#f-topology">topology.go</a>
+    <a href="#f-services">services.go</a>
+    <a href="#f-publisher">publisher.go</a>
+    <a href="#f-consumer">consumer.go</a>
+  </div>
+  <div class="group">
+    <div class="group-label">Runtime</div>
+    <a href="#trace-publish">Trace: publish</a>
+    <a href="#trace-consume">Trace: consume</a>
+    <a href="#consumer-deep">Consumer deep-dive</a>
+  </div>
+  <a href="#verify" class="group">Verification</a>
+</nav>
+
+<main id="top">
+  <h1><span class="pkg">pkg/rabbitmqhelper/</span> walkthrough</h1>
+  <p class="lead">
+    An opinionated wrapper around <code>github.com/rabbitmq/amqp091-go</code> that solves
+    three problems the raw driver leaves to the caller: <strong>auto-reconnect</strong>,
+    <strong>topology re-declaration on every fresh channel</strong>, and
+    <strong>at-least-once semantics</strong> (publisher confirms; consumer manual ack + bounded concurrency + graceful drain).
+  </p>
+
+  <div class="callout">
+    <strong>Key invariant.</strong> <code>amqp091.Channel</code> does <em>not</em> auto-recover. Only the TCP
+    <code>Connection</code> reconnects. Anything channel-scoped — exchanges, queues, bindings, consumer subscriptions,
+    confirm mode — must be re-declared on every fresh channel. This is what the wrapper hides from callers.
+  </div>
+
+  <h2 id="bigpicture">Big picture: how the 6 files connect</h2>
+  <pre class="diagram">            ┌────────────┐      ┌────────────┐
+            │ options.go │      │ services.go│
+            │ (conn opts)│      │ (svc opts) │
+            └─────┬──────┘      └──────┬─────┘
+                  │                    │
+                  ▼                    │
+          ┌──────────────┐             │
+          │ rabbitmq.go  │  ◄──────────┤  resolveLogger(), serviceOptions
+          │  Connection  │             │
+          │  (reconnect) │             │
+          └──────┬───────┘             │
+                 │                     │
+   PublisherConnection /               │
+   ConsumerConnection,                 │
+   Channel(ctx),                       │
+   NotifyReconnect()                   │
+                 │                     │
+        ┌────────┴────────┐            │
+        ▼                 ▼            │
+┌──────────────┐   ┌──────────────┐    │
+│ publisher.go │   │ consumer.go  │◄───┘
+└──────┬───────┘   └──────┬───────┘
+       │                  │
+       └────► topology.go ◄──── Declare(ch) on every fresh channel
+              (exchanges, queues, bindings)</pre>
+
+  <p>
+    Two layers of options keep concerns separate: <code>options.go</code> tunes the
+    <em>connection</em>; <code>services.go</code> tunes the <em>publisher/consumer</em>.
+    Both <code>publisher.go</code> and <code>consumer.go</code> depend on <code>rabbitmq.go</code>
+    (for channels and reconnect notifications) and on <code>topology.go</code>
+    (to re-declare topology after every channel rebuild).
+  </p>
+
+  <h2>File-by-file walkthrough</h2>
+
+  <!-- rabbitmq.go -->
+  <section class="file" id="f-rabbitmq">
+    <header>
+      <span class="name">rabbitmq.go</span>
+      <span class="tag">foundation</span>
+    </header>
+    <p class="role">The connection layer — owns the TCP lifetime and the reconnect loop.</p>
+
+    <div class="facts">
+      <div class="k">What it is</div>
+      <div class="v">The package entry point. Defines <code>Connection</code> plus two named subtypes <code>PublisherConnection</code> / <code>ConsumerConnection</code>, and the constructor <code>NewRabbitMQHelper</code>.</div>
+      <div class="k">What it holds</div>
+      <div class="v">
+        <code>RabbitMQHelperConfig</code> (host/port/user/pass/vhost; <code>amqpURI(useTLS)</code> builds the dial string),
+        the <code>Connection</code> struct (current <code>*amqp.Connection</code>, a <code>reconnectCh</code> broadcast channel,
+        a <code>done</code> channel, atomic flags <code>closed</code>/<code>connectedFlag</code>, a <code>sync.RWMutex</code>,
+        the supervise WG, and a zap logger),
+        and the named wrappers <code>PublisherConnection</code> / <code>ConsumerConnection</code> for Dig.
+      </div>
+      <div class="k">How it works</div>
+      <div class="v">
+        <ol>
+          <li><code>NewRabbitMQHelper</code> dials once (so config errors surface at boot) and launches <code>supervise</code> in a goroutine.</li>
+          <li><code>Channel(ctx)</code> returns a fresh channel; if the connection is down it blocks on <code>reconnectCh</code> / ctx / <code>done</code>.</li>
+          <li><code>supervise</code> listens on <code>notifyClose</code>; on drop it runs <code>reconnectLoop</code> with exponential backoff + ±20% jitter (capped at <code>reconnectMax</code>).</li>
+          <li><code>setCurrent</code> swaps the new connection in and <strong>closes the old <code>reconnectCh</code></strong> — the broadcast wake-up for every blocked caller.</li>
+          <li><code>Close</code> is idempotent (<code>closed.CompareAndSwap</code>) and waits for <code>supervise</code> to exit.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="talks">
+      <h4>Talks to</h4>
+      <ul>
+        <li>Pulls options from <code>options.go</code> (<code>defaultOptions</code>, <code>RabbitMQHelperOption</code>).</li>
+        <li>Exports <code>PublisherConnection</code> and <code>ConsumerConnection</code> consumed by <code>publisher.go</code> / <code>consumer.go</code>.</li>
+        <li>Exports <code>ErrClosed</code>, reused by <code>publisher.go</code>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- options.go -->
+  <section class="file" id="f-options">
+    <header>
+      <span class="name">options.go</span>
+      <span class="tag">connection options</span>
+    </header>
+    <p class="role">Functional-options pattern for the connection layer only.</p>
+
+    <div class="facts">
+      <div class="k">What it holds</div>
+      <div class="v">
+        Private <code>rabbitMQHelperOptions</code>: <code>heartbeat</code>, <code>dialTimeout</code>,
+        <code>reconnectInitial</code>, <code>reconnectMax</code>, <code>reconnectMaxAttempts</code>,
+        <code>name</code>, <code>logger</code>, <code>tlsConfig</code>.
+        Defaults: 10s heartbeat, 30s dial timeout, 1s→30s reconnect backoff, unlimited attempts.
+      </div>
+      <div class="k">Public API</div>
+      <div class="v">
+        <code>WithHeartbeat</code>, <code>WithDialTimeout</code>, <code>WithReconnect</code>,
+        <code>WithName</code>, <code>WithLogger</code>, <code>WithTLSConfig</code>.
+      </div>
+      <div class="k">Role</div>
+      <div class="v">
+        Connection-level tuning surface. Tells <code>rabbitmq.go</code> how to dial, when to retry,
+        and what name to display in the RabbitMQ management UI.
+      </div>
+    </div>
+
+    <div class="talks">
+      <h4>Talks to</h4>
+      <ul><li><code>rabbitmq.go</code> only. Nothing else in the folder imports these types.</li></ul>
+    </div>
+  </section>
+
+  <!-- topology.go -->
+  <section class="file" id="f-topology">
+    <header>
+      <span class="name">topology.go</span>
+      <span class="tag">shared</span>
+    </header>
+    <p class="role">Declarative exchange/queue/binding setup, applied to a channel.</p>
+
+    <div class="facts">
+      <div class="k">What it holds</div>
+      <div class="v">
+        <code>Topology</code> bundling <code>[]ExchangeSpec</code>, <code>[]QueueSpec</code>,
+        <code>[]BindingSpec</code>; plus a single method <code>Declare(ch)</code>.
+        Queue args carry DLX configuration (e.g. <code>x-dead-letter-exchange</code>).
+      </div>
+      <div class="k">How it works</div>
+      <div class="v">
+        <code>Declare</code> walks the slices in dependency order:
+        <strong>exchanges → queues → bindings</strong>. All declarations are idempotent
+        on the broker as long as their properties match — that's what makes it safe to
+        re-run on every channel rebuild.
+      </div>
+      <div class="k">Role</div>
+      <div class="v">
+        A reusable side-effect: <em>"make sure my topology exists on this channel."</em>
+        Called twice per channel: once on initial build, and again after every reconnect.
+      </div>
+    </div>
+
+    <div class="talks">
+      <h4>Talks to</h4>
+      <ul>
+        <li><code>publisher.go</code> — calls <code>p.topo.Declare(ch)</code> inside <code>rebuildLocked</code>.</li>
+        <li><code>consumer.go</code> — calls <code>c.topo.Declare(ch)</code> inside <code>consume</code>.</li>
+        <li>No outbound dependency on other files in this package.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- services.go -->
+  <section class="file" id="f-services">
+    <header>
+      <span class="name">services.go</span>
+      <span class="tag">service options</span>
+    </header>
+    <p class="role">Shared option machinery for the publisher and consumer.</p>
+
+    <div class="facts">
+      <div class="k">What it holds</div>
+      <div class="v">
+        Private <code>serviceOptions</code>: <code>prefetch</code>, <code>workerConcurrency</code>,
+        <code>publishTimeout</code>, <code>publishRetries</code>, <code>shutdownTimeout</code>, <code>logger</code>.
+        Defaults: prefetch 16, concurrency 16, publishTimeout 5s, retries 3, shutdownTimeout 30s.
+        Plus <code>subscribeOptions</code>: <code>requeueOnError</code> (default false → dead-letter), <code>consumerTag</code>.
+      </div>
+      <div class="k">Helpers</div>
+      <div class="v">
+        <code>applyServiceOptions(opts)</code> applies over defaults;
+        <code>resolveLogger(l)</code> falls back: explicit → <code>loghelper.Logger</code> → <code>zap.NewNop()</code>
+        (same shape as in <code>NewRabbitMQHelper</code>).
+      </div>
+      <div class="k">Role</div>
+      <div class="v">
+        The configuration surface for the higher-level services. Kept separate from
+        <code>options.go</code> because the connection and the services have orthogonal
+        lifecycles and different audiences.
+      </div>
+    </div>
+
+    <div class="talks">
+      <h4>Talks to</h4>
+      <ul>
+        <li><code>publisher.go</code> and <code>consumer.go</code> — both call <code>applyServiceOptions</code> and <code>resolveLogger</code>.</li>
+        <li><code>consumer.go</code> additionally uses <code>defaultSubscribeOptions</code> and <code>SubscribeOption</code>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- publisher.go -->
+  <section class="file" id="f-publisher">
+    <header>
+      <span class="name">publisher.go</span>
+      <span class="tag">write side</span>
+    </header>
+    <p class="role">At-least-once publisher: dedicated confirm-mode channel + retry with rebuild.</p>
+
+    <div class="facts">
+      <div class="k">What it holds</div>
+      <div class="v">
+        <code>Publisher</code> interface (<code>Publish</code>, <code>Close</code>) and <code>publisher</code> struct:
+        <code>conn *PublisherConnection</code> (borrowed),
+        <code>topo Topology</code>,
+        <code>opts *serviceOptions</code>,
+        <code>mu sync.Mutex</code> — <strong>serializes publishes</strong> (a confirm-mode channel with deferred confirms is not goroutine-safe),
+        <code>ch *amqp.Channel</code>,
+        plus <code>done</code>, <code>closeOnce</code>, <code>closedFlag</code>, <code>wg</code> for the watcher goroutine.
+      </div>
+      <div class="k">How it works</div>
+      <div class="v">
+        <ol>
+          <li><code>NewPublisher</code>: acquire channel → <code>topo.Declare(ch)</code> → <code>ch.Confirm(false)</code> → spawn <code>watchReconnect</code>.</li>
+          <li><code>Publish</code> (under <code>mu</code>): fill defaults (<code>DeliveryMode=Persistent</code>, <code>MessageId=uuid</code>, <code>Timestamp=now</code>) — retries are idempotent on the consumer via message-id dedup.</li>
+          <li>Loop up to <code>publishRetries+1</code> times: rebuild channel if nil/closed → <code>PublishWithDeferredConfirmWithContext</code> → <code>WaitContext</code> for broker ack. Any transient failure nils <code>p.ch</code> so the next attempt rebuilds. A broker NACK is retryable.</li>
+          <li><code>watchReconnect</code> listens on <code>conn.NotifyReconnect()</code> and proactively rebuilds the channel + re-declares topology so the next publish doesn't pay the rebuild cost.</li>
+          <li><code>Close</code>: flip <code>closedFlag</code>, close <code>done</code>, wait, close the channel. The underlying connection is left alone — owned by DI.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="talks">
+      <h4>Talks to</h4>
+      <ul>
+        <li><code>rabbitmq.go</code>: <code>conn.Channel(ctx)</code>, <code>conn.NotifyReconnect()</code>, <code>ErrClosed</code>.</li>
+        <li><code>topology.go</code>: <code>topo.Declare(ch)</code>.</li>
+        <li><code>services.go</code>: <code>applyServiceOptions</code>, <code>resolveLogger</code>, <code>serviceOptions</code>.</li>
+        <li>DI: <code>internal/diregistry/diregistry.go</code> provides it from <code>*PublisherConnection</code>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- consumer.go -->
+  <section class="file" id="f-consumer">
+    <header>
+      <span class="name">consumer.go</span>
+      <span class="tag">read side</span>
+    </header>
+    <p class="role">Managed consume loop: manual ack, bounded concurrency, graceful drain.</p>
+
+    <div class="facts">
+      <div class="k">What it holds</div>
+      <div class="v">
+        <code>Consumer</code> interface (<code>Subscribe</code>, <code>Start</code>, <code>Close</code>), <code>HandlerFunc</code>,
+        a private <code>subscription</code> record, and the <code>consumer</code> struct:
+        <code>conn *ConsumerConnection</code>, <code>topo</code>, <code>opts</code>,
+        <code>subs []subscription</code>,
+        <code>started atomic.Bool</code> (guards "no Subscribe after Start" + "no Start twice"),
+        <code>ctx</code>/<code>cancel</code>,
+        and lifecycle plumbing (<code>closeOnce</code>, <code>closedFlag</code>, <code>wg</code>).
+      </div>
+      <div class="k">How it works</div>
+      <div class="v">
+        <ol>
+          <li><code>Subscribe(queue, h, opts...)</code> only records; errors if called after <code>Start</code>.</li>
+          <li><code>Start(ctx)</code> derives a cancellable ctx and spawns one <code>runSubscription</code> goroutine per subscription.</li>
+          <li><code>runSubscription</code> → <code>consume()</code>: acquire channel (blocks during reconnect), <code>topo.Declare(ch)</code>, <code>ch.Qos(prefetch)</code>, <code>basic.consume</code> (autoAck=false) → hand off to <code>dispatch</code>. If <code>dispatch</code> returns false (drop), back off 1s→30s and retry.</li>
+          <li><code>dispatch</code>: a buffered <code>sem</code> channel of size <code>workerConcurrency</code> acts as a counting semaphore. On <code>ctx.Done()</code> it calls <code>ch.Cancel(tag)</code> so the broker stops pushing new deliveries; prefetched messages drain.</li>
+          <li><code>handle</code>: run user handler under <code>defer/recover</code> (panic → error → Nack). <strong>Uses <code>context.Background()</code></strong> intentionally — once a handler starts, it's allowed to finish during graceful drain; the drain timeout is the only upper bound. <code>Ack(false)</code> on success, <code>Nack(false, requeueOnError)</code> on error.</li>
+          <li><code>Close</code>: cancel <code>c.ctx</code>, wait for drain (bounded by <code>shutdownTimeout</code>). Does <strong>not</strong> close the connection.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="talks">
+      <h4>Talks to</h4>
+      <ul>
+        <li><code>rabbitmq.go</code>: <code>conn.Channel(c.ctx)</code>.</li>
+        <li><code>topology.go</code>: <code>topo.Declare(ch)</code> on every channel rebuild.</li>
+        <li><code>services.go</code>: <code>applyServiceOptions</code>, <code>resolveLogger</code>, <code>defaultSubscribeOptions</code>, <code>SubscribeOption</code>.</li>
+        <li>DI: <code>internal/diregistry/diregistry.go</code> provides it from <code>*ConsumerConnection</code>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <hr>
+
+  <h2>How the files communicate at runtime</h2>
+
+  <div class="trace" id="trace-publish">
+    <h3>Trace A — publishing a message</h3>
+    <ol>
+      <li>Application calls <code>publisher.Publish(ctx, ex, rk, msg)</code> — entry in <code>publisher.go</code>.</li>
+      <li><code>publisher.go</code> locks <code>mu</code>, fills message defaults, and (if needed) calls <code>rebuildLocked</code>.</li>
+      <li><code>rebuildLocked</code> → <code>conn.Channel(ctx)</code> (<code>rabbitmq.go</code>) returns a fresh channel (blocks if reconnecting).</li>
+      <li><code>rebuildLocked</code> → <code>topo.Declare(ch)</code> (<code>topology.go</code>) declares exchanges/queues/bindings.</li>
+      <li><code>rebuildLocked</code> → <code>ch.Confirm(false)</code> turns on publisher confirms.</li>
+      <li><code>publisher.go</code> → <code>PublishWithDeferredConfirmWithContext</code> + <code>WaitContext</code>. On broker ack returns nil; on transient failure nils <code>p.ch</code> and retries.</li>
+    </ol>
+    <p><strong>If the connection drops mid-flight:</strong> <code>rabbitmq.go</code>'s <code>supervise</code> reconnects and closes the old <code>reconnectCh</code>. <code>publisher.go</code>'s <code>watchReconnect</code> wakes up and rebuilds the channel.</p>
+  </div>
+
+  <div class="trace alt" id="trace-consume">
+    <h3>Trace B — consuming messages</h3>
+    <ol>
+      <li>DI builds the consumer; application calls <code>consumer.Subscribe(queue, handler)</code>.</li>
+      <li>Application calls <code>consumer.Start(ctx)</code> → one <code>runSubscription</code> goroutine per subscription.</li>
+      <li><code>runSubscription</code> → <code>consume()</code> → <code>conn.Channel(ctx)</code> (<code>rabbitmq.go</code>) → <code>topo.Declare(ch)</code> (<code>topology.go</code>) → <code>ch.Qos(prefetch)</code> → <code>ch.Consume(...)</code>.</li>
+      <li><code>dispatch</code> reads deliveries; each one grabs a semaphore slot and runs <code>handle</code> in its own goroutine.</li>
+      <li><code>handle</code> runs the user handler under <code>recover</code>, then <code>Ack</code> or <code>Nack(requeue?)</code>.</li>
+    </ol>
+    <p><strong>If the connection drops:</strong> the delivery channel closes, <code>dispatch</code> returns false, <code>runSubscription</code> loops back to <code>consume()</code> (which blocks inside <code>conn.Channel(ctx)</code> until reconnect succeeds, then re-declares and re-issues <code>basic.consume</code>).</p>
+    <p><strong>On shutdown:</strong> <code>consumer.Close()</code> cancels <code>c.ctx</code> → <code>dispatch</code> calls <code>ch.Cancel(tag)</code> → in-flight handlers keep running on <code>context.Background()</code> with up to <code>shutdownTimeout</code> to finish via <code>drain</code>.</p>
+  </div>
+
+  <h2 id="consumer-deep">Consumer deep-dive: one subscription, end to end</h2>
+  <p class="lead">
+    Zooming in on the consume path: what actually happens, in order, from <code>NewConsumer</code>
+    through steady-state message processing, reconnect, and shutdown — for a single subscription.
+  </p>
+
+  <h3>1. Setup — from struct to running goroutine</h3>
+  <pre>c, _ := NewConsumer(conn, myTopology, WithPrefetch(16), WithWorkerConcurrency(8))
+c.Subscribe("orders.warehouse", myHandler, WithRequeueOnError(false))
+c.Start(ctx)</pre>
+  <ul>
+    <li><strong><code>NewConsumer</code></strong> (consumer.go:55-63) — just builds the struct. No goroutines, no broker calls. The consumer is <em>inert</em>.</li>
+    <li><strong><code>Subscribe</code></strong> (consumer.go:65-75) — checks <code>started.Load()</code> (refuses if <code>Start</code> already ran), appends <code>{queue, handler, opts}</code> to <code>c.subs</code>. Still no broker traffic.</li>
+    <li><strong><code>Start(ctx)</code></strong> (consumer.go:77-90) — atomic <code>CompareAndSwap</code> against double-start; derives <code>c.ctx, c.cancel</code> from the caller's ctx (this <code>cancel</code> is what <code>Close()</code> later pulls); for each subscription <code>wg.Add(1)</code> and <code>go c.runSubscription(sub)</code>. Returns immediately.</li>
+  </ul>
+  <p>For one subscription you now have <strong>one goroutine alive</strong>: <code>runSubscription</code>.</p>
+
+  <h3>2. <code>runSubscription</code> — the outer reconnect/retry loop</h3>
+  <p>
+    Lives at consumer.go:95-129. Three responsibilities forever (until cancelled):
+    set up a consume channel, hand it to <code>dispatch</code>, and on a non-graceful return back off and retry.
+  </p>
+  <ul>
+    <li>Picks a consumer tag (UUID if not set). Set once per goroutine, stable across reconnects.</li>
+    <li>Calls <code>consume(queue, tag)</code>; on error, sleeps <code>backoff</code> (1s → 2s → 4s, capped at 30s) and retries. Backoff resets on first successful setup.</li>
+    <li>Calls <code>dispatch(...)</code>. If it returns <code>true</code> (graceful shutdown), the goroutine exits. If <code>false</code> (channel dropped unexpectedly), loop back.</li>
+  </ul>
+
+  <h3>3. <code>consume()</code> — the synchronous setup</h3>
+  <pre class="diagram">1. conn.Channel(c.ctx)               ← may BLOCK if connection is reconnecting
+2. topo.Declare(ch)                  ← re-create exchanges/queues/bindings (idempotent)
+3. ch.Qos(prefetch=16, 0, false)     ← "broker, max 16 unacked messages in flight to me"
+4. ch.Consume(queue, tag, autoAck=false, …)  ← "broker, start pushing me messages"</pre>
+  <p>
+    If any step fails, the channel is closed and the error bubbles back to <code>runSubscription</code>'s retry loop.
+    On success, <code>ch.Consume</code> returns a Go <code>&lt;-chan amqp.Delivery</code>. The amqp091 library spins up
+    an internal goroutine on the connection's read loop, demultiplexes frames for your channel, and feeds them into
+    this Go channel. <strong>You don't poll — deliveries just arrive.</strong>
+  </p>
+
+  <h3>4. <code>dispatch()</code> — the message loop</h3>
+  <p>consumer.go:155-183. The structure:</p>
+  <pre>sem := make(chan struct{}, c.opts.workerConcurrency)  // counting semaphore
+var inflight sync.WaitGroup                            // tracks running handlers
+ctxDone := c.ctx.Done()
+cancelled := false
+
+for {
+    select {
+    case &lt;-ctxDone:                ...  // Close() was called
+    case d, ok := &lt;-deliveries:    ...  // a message arrived (or channel closed)
+    }
+}</pre>
+  <p>When a message arrives:</p>
+  <ol>
+    <li><code>sem &lt;- struct{}{}</code> — acquire a slot. If <code>workerConcurrency</code> handlers are already running, <strong>this blocks</strong>, so <code>dispatch</code> stops reading from <code>deliveries</code>. The broker already pre-pushed up to <code>prefetch</code> messages; the extras sit in the Go channel buffer.</li>
+    <li><code>inflight.Add(1)</code> — register so shutdown can wait.</li>
+    <li><code>go func(d) { defer inflight.Done(); defer &lt;-sem; c.handle(sub, d) }(d)</code> — spawn the handler in its own goroutine. <code>d</code> is captured by parameter (not closure) to avoid the loop-variable bug.</li>
+  </ol>
+
+  <div class="callout">
+    <strong>Tuning hint.</strong> Keep <code>workerConcurrency</code> ≤ <code>prefetch</code>.
+    If <code>workerConcurrency &gt; prefetch</code>, extra workers starve (the broker won't push beyond <code>prefetch</code> unacked).
+    If <code>prefetch &gt;&gt; workerConcurrency</code>, lots of unacked messages sit in your process and would be redelivered on crash.
+    Defaults are both 16 to keep them aligned.
+  </div>
+
+  <h3>5. <code>handle()</code> — single-message processing</h3>
+  <p>consumer.go:199-224. Three subtle things:</p>
+  <ol>
+    <li><strong><code>defer/recover</code></strong> — a panic in the user handler becomes an error, not a crash.</li>
+    <li><strong><code>context.Background()</code>, NOT <code>c.ctx</code></strong> — intentional. Once a message starts processing, it's allowed to finish even if <code>Close()</code> is called. The <code>shutdownTimeout</code> in <code>drain</code> is the upper bound — not ctx cancellation. Using <code>c.ctx</code> would yank the rug out from under in-flight handlers on every shutdown.</li>
+    <li><strong>Manual ack/nack</strong>: <code>d.Ack(false)</code> on success, <code>d.Nack(false, requeueOnError)</code> on error. <code>multiple=false</code> means "this single delivery tag". Default <code>requeueOnError=false</code> sends failures to DLX (if configured) instead of hot-looping.</li>
+  </ol>
+
+  <h3>6. A complete trace of one message in steady state</h3>
+  <pre class="diagram">1. Broker pushes message D1 over the AMQP channel
+2. amqp091 library demultiplexes and writes D1 into `deliveries` Go channel
+3. dispatch's select wakes on the `deliveries` case
+4. sem &lt;- struct{}{}          (acquires slot 1/8)
+5. inflight.Add(1)
+6. spawn handler goroutine
+   ├── sub.handler(context.Background(), D1) runs
+   ├── on success → d.Ack(false) → sent back to broker over the AMQP channel
+   ├── broker advances prefetch counter, pushes D2
+   ├── defer inflight.Done()
+   └── defer &lt;-sem            (releases slot 1/8)
+7. dispatch loops back, ready for next delivery</pre>
+  <p>
+    If 9 messages arrive in a burst with <code>workerConcurrency=8</code>: 8 handlers spin up immediately;
+    <code>sem &lt;- struct{}{}</code> blocks on the 9th. Dispatch is stuck. The 9th message sits in the
+    <code>deliveries</code> buffer. As soon as any handler finishes and releases its sem slot, dispatch unblocks
+    and spawns the 9th worker.
+  </p>
+
+  <h3>7. Reconnect mid-flight</h3>
+  <ol>
+    <li><code>rabbitmq.go</code>'s <code>supervise</code> notices the close and starts reconnecting.</li>
+    <li>The current AMQP channel dies. The amqp091 library closes the <code>deliveries</code> Go channel.</li>
+    <li>Already-running handlers keep going on their goroutines — but their <code>d.Ack()</code> calls will fail because the channel is gone. Those messages will be <strong>redelivered</strong> by the broker after reconnect. (This is why handlers must be idempotent.)</li>
+    <li><code>dispatch</code> reads from <code>deliveries</code>, gets <code>ok=false</code>, calls <code>drain</code> (waits up to <code>shutdownTimeout</code> for in-flight handlers).</li>
+    <li><code>dispatch</code> returns <code>false</code> (not graceful — <code>ctx.Err()</code> is still nil).</li>
+    <li><code>runSubscription</code> logs "delivery channel closed, re-establishing" and loops back.</li>
+    <li><code>consume()</code> calls <code>conn.Channel(c.ctx)</code> — <strong>blocks inside <code>rabbitmq.go</code></strong> until the underlying connection finishes reconnecting.</li>
+    <li>Fresh channel: <code>topo.Declare</code> (idempotent) → <code>ch.Qos</code> → <code>ch.Consume</code> → new <code>deliveries</code> channel. Resume.</li>
+  </ol>
+
+  <h3>8. Graceful shutdown via <code>Close()</code></h3>
+  <p>consumer.go:229-238. The trace after <code>c.cancel()</code> fires:</p>
+  <ol>
+    <li><code>c.ctx.Done()</code> fires — every dispatch goroutine's <code>ctxDone</code> case becomes ready.</li>
+    <li>In <code>dispatch</code>: <code>cancelled = true</code>; <strong><code>ctxDone = nil</code></strong> (nil channel in a select is never ready, so this case is "disabled" after firing once — otherwise the select would spin); <code>ch.Cancel(tag, false)</code> tells the broker to stop pushing new messages.</li>
+    <li>Dispatch keeps looping. New messages can't arrive (broker stopped). Already-buffered messages flow through normally.</li>
+    <li>Eventually <code>deliveries</code> closes (<code>ok=false</code>). <code>drain</code> runs: a goroutine watches <code>inflight.Wait()</code>; select picks whichever fires first — completion or <code>shutdownTimeout</code>. Then <code>ch.Close()</code>.</li>
+    <li><code>dispatch</code> returns <code>true</code> (graceful, because <code>cancelled</code> is set).</li>
+    <li><code>runSubscription</code> exits → <code>wg.Done()</code> → <code>Close()</code>'s <code>wg.Wait()</code> returns.</li>
+  </ol>
+  <p><strong>The underlying connection is NOT closed</strong> — that's owned by the DI container.</p>
+
+  <h3>9. Goroutine count per subscription in steady state</h3>
+  <pre class="diagram">NewConsumer ─► Subscribe ─► Start ─┐
+                                    │
+                          (1 goroutine spawned)
+                                    │
+                                    ▼
+                           runSubscription
+                           ┌──────────────────────┐
+                           │ for {                │
+                           │   consume()          │  ← broker setup, may block
+                           │   dispatch()         │  ← message loop
+                           │   if graceful: exit  │
+                           │   backoff + retry    │
+                           │ }                    │
+                           └──────────────────────┘
+                                    │
+                                    ▼
+                              dispatch loop
+                           ┌──────────────────────┐
+                           │ select {             │
+                           │   ctx.Done() → cancel│
+                           │   delivery → spawn   │── up to N=workerConcurrency
+                           │ }                    │   handler goroutines
+                           └──────────────────────┘   each calls handle() → Ack/Nack</pre>
+  <p>
+    <strong>Total goroutines per subscription:</strong>
+    1 (<code>runSubscription</code>/<code>dispatch</code>) + up to <code>workerConcurrency</code> (handlers)
+    + 1 internal amqp091 goroutine reading frames for the channel.
+  </p>
+
+  <h2 id="verify">Verification (check the mental model against the code)</h2>
+  <ol>
+    <li>Open the two pairs side-by-side and confirm the "what holds what" tables match:
+      <ul>
+        <li><code>rabbitmq.go:48-62</code> (<code>Connection</code> struct) and <code>options.go:12-21</code> (<code>rabbitMQHelperOptions</code>).</li>
+        <li><code>publisher.go:27-40</code> and <code>consumer.go:39-53</code> against <code>services.go:15-22</code> (<code>serviceOptions</code>).</li>
+      </ul>
+    </li>
+    <li>Trace the reconnect broadcast:
+      <ul>
+        <li><code>rabbitmq.go:204-212</code> (<code>setCurrent</code> closes the old <code>reconnectCh</code>) wakes</li>
+        <li><code>rabbitmq.go:134-141</code> (<code>Channel()</code> waiters) and</li>
+        <li><code>publisher.go:137-160</code> (<code>watchReconnect</code>).</li>
+      </ul>
+    </li>
+    <li>Trace topology re-declaration after reconnect:
+      <ul>
+        <li><code>publisher.go:68-83</code> (<code>rebuildLocked</code> declares).</li>
+        <li><code>consumer.go:131-150</code> (<code>consume</code> declares per subscription rebuild).</li>
+      </ul>
+    </li>
+    <li>Confirm the DI wiring: <code>internal/diregistry/diregistry.go:79-120</code> provides <code>PublisherConnection</code>, <code>ConsumerConnection</code>, <code>Publisher</code>, <code>Consumer</code>.</li>
+  </ol>
+</main>
+</body>
+</html>
