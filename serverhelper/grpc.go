@@ -4,15 +4,43 @@ import (
 	"context"
 
 	"buf.build/go/protovalidate"
+	"github.com/dangngochoainam/gopkg/authhelper"
 	"github.com/dangngochoainam/gopkg/commonhelper"
 	"github.com/dangngochoainam/gopkg/grpcloggingmiddlewarehelper"
 	"github.com/dangngochoainam/gopkg/grpcmiddlewarehelper"
 	"github.com/dangngochoainam/gopkg/loghelper"
+	"github.com/dangngochoainam/gopkg/prometheushelper"
 	"github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors/logging"
+	grpc_prometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
+	"github.com/prometheus/client_golang/prometheus"
 	"google.golang.org/grpc"
 )
 
-func CreateGrpcServer() *grpc.Server {
+type grpcServerConfig struct {
+	authMiddleware     authhelper.AuthMiddleware
+	prometheusRegistry *prometheus.Registry
+}
+
+type GrpcServerOption func(*grpcServerConfig)
+
+func WithAuthMiddleware(authMiddleware authhelper.AuthMiddleware) GrpcServerOption {
+	return func(c *grpcServerConfig) {
+		c.authMiddleware = authMiddleware
+	}
+}
+
+func WithPrometheusRegistry(registry *prometheus.Registry) GrpcServerOption {
+	return func(c *grpcServerConfig) {
+		c.prometheusRegistry = registry
+	}
+}
+
+func CreateGrpcServer(opts ...GrpcServerOption) *grpc.Server {
+	cfg := &grpcServerConfig{}
+	for _, opt := range opts {
+		opt(cfg)
+	}
+
 	validator, err := protovalidate.New()
 	if err != nil {
 		panic(err)
@@ -23,21 +51,41 @@ func CreateGrpcServer() *grpc.Server {
 			"traceId", ctx.Value(commonhelper.TRACE_ID),
 		}
 	}
-	loggingOptions := []logging.Option{logging.WithLogOnEvents(logging.PayloadReceived, logging.PayloadSent),
+	loggingOptions := []logging.Option{
+		logging.WithLogOnEvents(logging.PayloadReceived, logging.PayloadSent),
 		logging.WithFieldsFromContext(fieldsFromCtxFn),
 	}
 
-	// Prometheus metrics
+	interceptors := []grpc.UnaryServerInterceptor{}
 
-	// All interceptors should be self handler panic, it not throw panic
-	grpcMiddlewareServerOption := grpc.ChainUnaryInterceptor(
+	var grpcMetrics *grpc_prometheus.ServerMetrics
+	if cfg.prometheusRegistry != nil {
+		grpcMetrics = grpc_prometheus.NewServerMetrics()
+		grpcMetrics.EnableHandlingTimeHistogram(grpc_prometheus.WithHistogramBuckets([]float64{0.1, 0.5, 1, 2.5, 5, 10}))
+		cfg.prometheusRegistry.MustRegister(grpcMetrics)
+		interceptors = append(interceptors,
+			prometheushelper.GetActiveConnectionsGaugeUnaryServerInterceptor(cfg.prometheusRegistry),
+			grpcMetrics.UnaryServerInterceptor(),
+		)
+	}
+
+	interceptors = append(interceptors,
 		grpcmiddlewarehelper.SetIDUnaryServerInterceptor(),
 		grpcmiddlewarehelper.CustomProtovalidateUnaryServerInterceptor(validator),
 		grpcloggingmiddlewarehelper.LoggingUnaryServerInterceptor(loghelper.Logger.Desugar(), loggingOptions...),
-		grpcmiddlewarehelper.RecoveryUnaryServerInterceptor(),
 	)
 
-	grpcServer := grpc.NewServer(grpcMiddlewareServerOption)
+	if cfg.authMiddleware != nil {
+		interceptors = append(interceptors, authhelper.AuthUnaryServerInterceptor(cfg.authMiddleware))
+	}
+
+	interceptors = append(interceptors, grpcmiddlewarehelper.RecoveryUnaryServerInterceptor())
+
+	grpcServer := grpc.NewServer(grpc.ChainUnaryInterceptor(interceptors...))
+
+	if grpcMetrics != nil {
+		grpcMetrics.InitializeMetrics(grpcServer)
+	}
 
 	return grpcServer
 }
