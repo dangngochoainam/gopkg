@@ -1,0 +1,34 @@
+schema: spec-driven
+
+context: |
+  Module: github.com/dangngochoainam/gopkg
+  Purpose: Shared utility library for Go microservices. Each package is standalone and imported by consuming services.
+  Go version: 1.24
+
+  Key dependencies: gorm (postgres), go-redis, amqp091 (RabbitMQ), minio, zap (logging), grpc, prometheus, jwt, protovalidate
+
+  Existing packages:
+    authhelper, commonhelper, copyhelper, cursorhelper, gormhelper,
+    grpcloggingmiddlewarehelper, grpcmiddlewarehelper, httpclienthelper,
+    loghelper, objectstoragehelper, prometheushelper, rabbitmqhelper,
+    redisclienthelper, responsehelper, serverhelper, storagehelper, workflowhelper
+
+  Package conventions:
+    1. Constructor + functional options: NewXxx(opts ...Option) Interface
+    2. Options defined in options.go with With*() functions
+    3. Constructor returns the interface, not the concrete type
+    4. One package = one directory; package name matches directory name
+
+rules:
+  proposal:
+    - Include a "Non-goals" section to keep scope tight
+    - New packages must fit the existing naming pattern (*helper)
+    - State which existing packages (if any) the new one depends on
+  design:
+    - Always define an interface before the concrete struct
+    - Show the options.go pattern if the package takes configuration
+    - Do not propose cross-package dependencies unless unavoidable
+  tasks:
+    - Each task must be independently verifiable (write test → make it pass)
+    - Scope tasks to a single package; no task spans multiple packages
+    - Include a task for go build ./... and go test ./... at the end
