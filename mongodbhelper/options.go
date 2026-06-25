@@ -28,6 +28,7 @@ type mongoDBHelperOptions struct {
 	writeConcern           *writeconcern.WriteConcern
 	tlsConfig              *tls.Config
 	commandMonitorLogLevel CommandMonitorLogLevel
+	database               string
 }
 
 func defaultOptions() *mongoDBHelperOptions {
@@ -94,5 +95,11 @@ func WithTLSConfig(cfg *tls.Config) MongoDBHelperOption {
 func WithCommandMonitorLogLevel(level CommandMonitorLogLevel) MongoDBHelperOption {
 	return func(o *mongoDBHelperOptions) {
 		o.commandMonitorLogLevel = level
+	}
+}
+
+func WithDatabase(name string) MongoDBHelperOption {
+	return func(o *mongoDBHelperOptions) {
+		o.database = name
 	}
 }
