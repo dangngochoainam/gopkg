@@ -5,6 +5,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/dangngochoainam/gopkg/rabbitmqhelper"
 	"github.com/google/uuid"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
@@ -12,6 +13,7 @@ import (
 type workflowhelper struct {
 	c                  *amqp.Connection
 	workflowRepository WorkflowRepository
+	publisher          rabbitmqhelper.Publisher
 }
 
 type WorkflowHelper interface {
@@ -19,19 +21,31 @@ type WorkflowHelper interface {
 	TriggerWorkflow(ctx context.Context, wfDef *WorkflowDefinition, workflow *WorkflowOutput) error
 }
 
-func NewWorkflowHelper(connection *amqp.Connection, workflowRepository WorkflowRepository) WorkflowHelper {
+func NewWorkflowHelper(
+	connection *amqp.Connection,
+	workflowRepository WorkflowRepository,
+	publisherConn *rabbitmqhelper.PublisherConnection,
+) WorkflowHelper {
+
+	topology := rabbitmqhelper.Topology{}
+	publisher, err := rabbitmqhelper.NewPublisher(publisherConn, topology)
+	if err != nil {
+		log.Fatalf("error while creating publisher, err: %v", err)
+	}
 	return &workflowhelper{
 		c:                  connection,
 		workflowRepository: workflowRepository,
+		publisher:          publisher,
 	}
 }
 
 func (w *workflowhelper) TriggerWorkflow(ctx context.Context, wfDef *WorkflowDefinition, workflow *WorkflowOutput) error {
 	message := &Message{
-		MessageID:  uuid.NewString(),
-		Timestamp:  time.Now().Format(time.RFC3339),
-		WorkflowID: workflow.ID,
-		Payload:    string(workflow.Payload),
+		MessageID:     uuid.NewString(),
+		Timestamp:     time.Now().Format(time.RFC3339),
+		WorkflowID:    workflow.ID,
+		Payload:       string(workflow.Payload),
+		CorrelationID: workflow.CorrelationID,
 	}
 	err := w.enqueue(ctx, wfDef, message)
 	if err != nil {
@@ -62,38 +76,17 @@ func (w *workflowhelper) SyncRequest(ctx context.Context, wfDef *WorkflowDefinit
 }
 
 func (w *workflowhelper) enqueue(ctx context.Context, wfDef *WorkflowDefinition, message *Message) error {
-	ch, err := w.c.Channel()
-	if err != nil {
-		log.Panicf("error while create channel in listen, err: %v", err)
-		return err
-	}
-
-	q, err := ch.QueueDeclare(wfDef.Address.Name, wfDef.Address.Durable, false, false, false, nil)
-	if err != nil {
-		log.Panicf("error while queue declare in listen, err: %v", err)
-		return err
-	}
-
 	body, err := message.Marshal()
 	if err != nil {
 		log.Printf("error while marshal message, err: %v", err)
 		return err
 	}
 
-	err = ch.PublishWithContext(ctx,
-		"",
-		q.Name,
-		false,
-		false,
-		amqp.Publishing{
-			DeliveryMode: amqp.Persistent,
-			ContentType:  "text/plain",
-			Body:         body,
-		})
-	if err != nil {
-		log.Printf("error while publish a message, err: %v", err)
-		return err
+	publishMsg := amqp.Publishing{
+		MessageId:    message.MessageID,
+		DeliveryMode: amqp.Persistent,
+		ContentType:  "text/plain",
+		Body:         body,
 	}
-	log.Printf(" [x] Sent %s", message.MessageID)
-	return nil
+	return w.publisher.Publish(ctx, "", wfDef.Address.Name, publishMsg)
 }

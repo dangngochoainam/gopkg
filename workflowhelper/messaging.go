@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 
+	"github.com/dangngochoainam/gopkg/rabbitmqhelper"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
@@ -29,18 +30,25 @@ func (m *Message) Unmarshal(data []byte) error {
 }
 
 type messaging struct {
-	c       *amqp.Connection
-	Address *Address
+	c        *amqp.Connection
+	Address  *Address
+	consumer rabbitmqhelper.Consumer ``
 }
 
 type Messaging interface {
 	Listen(msg chan<- Message)
 }
 
-func NewMessaging(connection *amqp.Connection, address *Address) Messaging {
+func NewMessaging(
+	connection *amqp.Connection,
+	address *Address,
+	consumer rabbitmqhelper.Consumer,
+) Messaging {
+
 	return &messaging{
-		c:       connection,
-		Address: address,
+		c:        connection,
+		Address:  address,
+		consumer: consumer,
 	}
 }
 

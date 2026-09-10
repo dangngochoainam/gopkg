@@ -5,6 +5,7 @@ import (
 	"log"
 	"slices"
 
+	"github.com/dangngochoainam/gopkg/rabbitmqhelper"
 	"github.com/dangngochoainam/gopkg/workflowhelper/workflowdb"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
@@ -22,11 +23,36 @@ type WorkflowManagement interface {
 }
 
 // TODO: should be add logger to workflow management
-func NewWorkflowManagement(amqpConn *amqp.Connection, workflow Workflow, workflowRepository WorkflowRepository, wfHelper WorkflowHelper) WorkflowManagement {
-	workflowDef := workflow.GetDEF()
-	messaging := NewMessaging(amqpConn, workflowDef.Address)
+func NewWorkflowManagement(amqpConn *amqp.Connection,
+	workflow Workflow,
+	workflowRepository WorkflowRepository,
+	wfHelper WorkflowHelper,
+	publisherConn *rabbitmqhelper.PublisherConnection,
+	consumerConn *rabbitmqhelper.ConsumerConnection,
 
-	distributor := NewDistributor(amqpConn, workflowDef, workflowRepository, wfHelper)
+) WorkflowManagement {
+	workflowDef := workflow.GetDEF()
+
+	topology := rabbitmqhelper.Topology{
+		Queues: []rabbitmqhelper.QueueSpec{
+			{
+				Name:    workflowDef.Address.Name,
+				Durable: workflowDef.Address.Durable,
+			},
+		},
+	}
+	publisher, err := rabbitmqhelper.NewPublisher(publisherConn, topology)
+	if err != nil {
+		log.Fatalf("error while creating publisher, err: %v", err)
+	}
+	consumer, err := rabbitmqhelper.NewConsumer(consumerConn, topology)
+	if err != nil {
+		log.Fatalf("error while creating consumer, err: %v", err)
+	}
+
+	messaging := NewMessaging(amqpConn, workflowDef.Address, consumer)
+
+	distributor := NewDistributor(amqpConn, workflowDef, workflowRepository, wfHelper, publisher)
 
 	return &workflowManagement{
 		workflow:           workflow,

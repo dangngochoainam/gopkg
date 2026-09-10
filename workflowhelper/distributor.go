@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 
+	"github.com/dangngochoainam/gopkg/rabbitmqhelper"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/robfig/cron/v3"
 )
@@ -18,14 +19,26 @@ type distributor struct {
 	workflowRepository WorkflowRepository
 	connection         *amqp.Connection
 	workflowHelper     WorkflowHelper
+	publisher          rabbitmqhelper.Publisher
 }
 
 type Distributor interface {
 	Start()
 }
 
-func NewDistributor(connection *amqp.Connection, def *WorkflowDefinition, workflowRepository WorkflowRepository, workflowHelper WorkflowHelper) Distributor {
-	return &distributor{def: def, cron: cron.New(), workflowRepository: workflowRepository, connection: connection, workflowHelper: workflowHelper}
+func NewDistributor(connection *amqp.Connection,
+	def *WorkflowDefinition,
+	workflowRepository WorkflowRepository,
+	workflowHelper WorkflowHelper,
+	publisher rabbitmqhelper.Publisher,
+) Distributor {
+	return &distributor{def: def,
+		cron:               cron.New(),
+		workflowRepository: workflowRepository,
+		connection:         connection,
+		workflowHelper:     workflowHelper,
+		publisher:          publisher,
+	}
 }
 
 func (d *distributor) Start() {
