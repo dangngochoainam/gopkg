@@ -58,6 +58,7 @@ make mod
 | `copyhelper` | Struct copying via `jinzhu/copier`; protobuf copy utilities |
 | `cursorhelper` | Cursor-based pagination encoding/decoding |
 | `gormhelper` | GORM connection setup with functional options |
+| `grpcclienthelper` | gRPC client connection factory |
 | `grpcloggingmiddlewarehelper` | gRPC unary interceptor for structured request/response logging |
 | `grpcmiddlewarehelper` | gRPC interceptors: trace ID injection, protovalidate, panic recovery |
 | `httpclienthelper` | HTTP client with retry, timeouts, base URL, default headers |
