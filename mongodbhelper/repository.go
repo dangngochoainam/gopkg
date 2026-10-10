@@ -81,7 +81,7 @@ func (r *Repository[T]) Find(ctx context.Context, filter bson.D, opts ...options
 	if err != nil {
 		return nil, translateError(err)
 	}
-	defer cur.Close(ctx)
+	defer func() { _ = cur.Close(ctx) }()
 
 	var results []*T
 	for cur.Next(ctx) {

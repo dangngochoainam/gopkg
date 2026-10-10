@@ -17,7 +17,7 @@ func Load(configMap any, defaultConfig []byte) error {
 	}
 
 	// Load envs in file .env into env of go
-	godotenv.Load(".env")
+	_ = godotenv.Load(".env")
 
 	// Load env to override default value
 	viper.AutomaticEnv()

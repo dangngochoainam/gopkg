@@ -180,7 +180,7 @@ func (c *httpClient) do(ctx context.Context, req *request) (*Response, error) {
 		return nil, err
 	}
 
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	limitedBody := io.LimitReader(resp.Body, c.cfg.maxResponseBodySize)
 	bodyBytes, readErr := io.ReadAll(limitedBody)
 	if readErr != nil {

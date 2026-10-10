@@ -19,9 +19,9 @@ replace github.com/dangngochoainam/gopkg => ../gopkg
 ## Commands
 
 ```bash
-# Check (lint config in .golangci.yml; pre-existing lint issues listed in NOTES.md)
+# Check (lint config in .golangci.yml)
 make fmt                     # fix formatting: gofmt + goimports
-make lint                    # golangci-lint v2.14.0, fails only on issues new vs origin/master
+make lint                    # golangci-lint v2.14.0, whole repo
 make build                   # go build ./... (verifies compilation of all packages)
 make verify                  # lint + build, no tests
 

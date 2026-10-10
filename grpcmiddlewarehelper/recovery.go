@@ -14,7 +14,7 @@ func RecoveryUnaryServerInterceptor() grpc.UnaryServerInterceptor {
 	recoveryHandlerFunc := func(p any) (err error) {
 		fmt.Printf("panic caught: %v\n", p)
 		fmt.Printf("stack trace: %s", debug.Stack())
-		return errors.New("Something went wrong!!!")
+		return errors.New("something went wrong")
 	}
 
 	options := []recovery.Option{

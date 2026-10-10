@@ -93,7 +93,7 @@ func doWithRetry(ctx context.Context, cfg retryConfig, fn func() (*http.Response
 				delay = ra
 			}
 			// Drain and close the body before retrying to allow connection reuse.
-			resp.Body.Close()
+			_ = resp.Body.Close()
 		}
 
 		select {
