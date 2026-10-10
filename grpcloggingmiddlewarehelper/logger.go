@@ -5,12 +5,11 @@ import (
 	"log"
 
 	"github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors/logging"
-	grpc_logging "github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors/logging"
 	"go.uber.org/zap"
 )
 
 // TODO: Setup mark sensitive fields to be not logged
-func InterceptorZapLogger(l *zap.Logger) grpc_logging.Logger {
+func InterceptorZapLogger(l *zap.Logger) logging.Logger {
 	return logging.LoggerFunc(func(ctx context.Context, lvl logging.Level, msg string, fields ...any) {
 		f := make([]zap.Field, 0, len(fields)/2)
 

@@ -13,7 +13,9 @@ import (
 	"google.golang.org/grpc/metadata"
 )
 
-const SESSION_KEY = "session"
+type sessionKey string
+
+const SESSION_KEY sessionKey = "session"
 
 type authHelper struct {
 	passwordHashStrength        int
