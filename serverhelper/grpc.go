@@ -19,6 +19,7 @@ import (
 type grpcServerConfig struct {
 	authMiddleware     authhelper.AuthMiddleware
 	prometheusRegistry *prometheus.Registry
+	serviceName        string
 }
 
 type GrpcServerOption func(*grpcServerConfig)
@@ -32,6 +33,13 @@ func WithAuthMiddleware(authMiddleware authhelper.AuthMiddleware) GrpcServerOpti
 func WithPrometheusRegistry(registry *prometheus.Registry) GrpcServerOption {
 	return func(c *grpcServerConfig) {
 		c.prometheusRegistry = registry
+	}
+}
+
+// WithServiceName sets the ErrorInfo domain attached to every error the server returns.
+func WithServiceName(name string) GrpcServerOption {
+	return func(c *grpcServerConfig) {
+		c.serviceName = name
 	}
 }
 
@@ -71,8 +79,11 @@ func CreateGrpcServer(opts ...GrpcServerOption) *grpc.Server {
 
 	interceptors = append(interceptors,
 		grpcmiddlewarehelper.SetIDUnaryServerInterceptor(),
-		grpcmiddlewarehelper.CustomProtovalidateUnaryServerInterceptor(validator),
+		grpcmiddlewarehelper.CustomProtovalidateUnaryServerInterceptor(validator, cfg.serviceName),
 		grpcloggingmiddlewarehelper.LoggingUnaryServerInterceptor(loghelper.Logger.Desugar(), loggingOptions...),
+		// Logging and metrics outside see the final status; raw errors from auth
+		// and the errors.New from recovery inside are converted here.
+		grpcmiddlewarehelper.ErrorUnaryServerInterceptor(cfg.serviceName),
 	)
 
 	if cfg.authMiddleware != nil {
