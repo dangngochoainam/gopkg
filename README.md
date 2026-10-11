@@ -60,15 +60,15 @@ make mod
 | `gormhelper` | GORM connection setup with functional options |
 | `grpcclienthelper` | gRPC client connection factory |
 | `grpcloggingmiddlewarehelper` | gRPC unary interceptor for structured request/response logging |
-| `grpcmiddlewarehelper` | gRPC interceptors: trace ID injection, protovalidate, panic recovery |
+| `grpcmiddlewarehelper` | gRPC interceptors: trace ID injection, protovalidate (`BadRequest` + reason `VALIDATION_FAILED`), panic recovery, domain error → gRPC status with `ErrorInfo` (`ToStatus`, `ErrorUnaryServerInterceptor`) |
 | `httpclienthelper` | HTTP client with retry, timeouts, base URL, default headers |
 | `loghelper` | Zap logger initialisation; context-aware logger with trace ID |
 | `objectstoragehelper` | MinIO client wrapper |
 | `prometheushelper` | Prometheus metrics setup |
 | `rabbitmqhelper` | Auto-reconnecting RabbitMQ connection, publisher, and consumer |
 | `redisclienthelper` | Redis client setup with functional options |
-| `responsehelper` | Standardised HTTP/gRPC response envelope |
-| `serverhelper` | gRPC server factory with all middleware pre-wired |
+| `responsehelper` | Kiểu lỗi trung lập `Error{Code, Reason, Message}` (`New`); `grpcmiddlewarehelper.ToStatus` đổi nó thành gRPC status |
+| `serverhelper` | gRPC server factory with all middleware pre-wired; `WithServiceName` sets the `ErrorInfo` domain |
 | `storagehelper` | In-memory key-value store |
 
 ## Usage example
