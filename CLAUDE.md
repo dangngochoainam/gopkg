@@ -8,13 +8,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Consuming this module
 
-The module can be imported directly once published to GitHub. For local development, add a `replace` directive in `go.mod`:
+Consumers pin a semver git tag: `go get github.com/dangngochoainam/gopkg@<tag>`. While on `v0.x`, a breaking change bumps the minor version. Never move or recreate a pushed tag; publish a new one.
 
-```go
-require github.com/dangngochoainam/gopkg v0.0.0
-
-replace github.com/dangngochoainam/gopkg => ../gopkg
-```
+To work on `gopkg` and a service together without releasing, use the `go.work` that the workspace's `scripts/task-start.sh` generates in `worktrees/<task>/`. Never commit a `go.work`.
 
 ## Commands
 
@@ -31,7 +27,7 @@ make test-pkg PKG=httpclienthelper
 go test ./httpclienthelper/... -run TestHttpClientHelper_Get   # a single test
 
 # Tidy dependencies
-make mod                     # go mod tidy && go mod vendor
+make mod                     # go mod tidy
 ```
 
 ## Architecture

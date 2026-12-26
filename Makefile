@@ -9,7 +9,6 @@ test-pkg:
 
 mod:
 	go mod tidy
-	go mod vendor
 
 # golangci-lint pin theo version, chạy qua `go run` nên không cài gì lên máy.
 # Config ở .golangci.yml; lint toàn repo.
