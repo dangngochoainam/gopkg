@@ -12,26 +12,17 @@ Microservices share the same cross-cutting concerns: structured logging, gRPC mi
 
 ## Setup
 
-### Import from GitHub (recommended)
-
-Once the module is published, add it to your service's `go.mod`:
+### Import from GitHub
 
 ```bash
-go get github.com/dangngochoainam/gopkg
+go get github.com/dangngochoainam/gopkg@<tag>
 ```
+
+Releases are semver git tags. While the module is on `v0.x`, a breaking change bumps the minor version. A pushed tag is never moved or recreated: the Go module proxy caches it. Publish a new tag instead.
 
 ### Local development
 
-If you are working on `gopkg` and a consuming service at the same time, use a `replace` directive so changes are picked up without publishing:
-
-```go
-// In your service's go.mod
-require github.com/dangngochoainam/gopkg v0.0.0
-
-replace github.com/dangngochoainam/gopkg => ../gopkg
-```
-
-Then run `go mod tidy && go mod vendor` in your service.
+To work on `gopkg` and a consuming service at the same time, use a `go.work` in the directory above both repos, so changes are picked up without publishing. In the `go-microservice` workspace, `scripts/task-start.sh` generates it for each task. Do not commit it.
 
 ## Development
 
@@ -45,7 +36,7 @@ make test
 # Run tests for a specific package
 make test-pkg PKG=httpclienthelper
 
-# Tidy and vendor dependencies
+# Tidy dependencies
 make mod
 ```
 
