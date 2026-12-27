@@ -14,17 +14,9 @@ type logger struct {
 
 var Logger *logger = &logger{}
 
-func getLevel(env string) zapcore.Level {
-	switch env {
-	case "dev":
-		return zapcore.DebugLevel
-	case "prod":
-		return zapcore.InfoLevel
-	}
-	return zap.InfoLevel
-}
-
-func InitZapLogger(env string, appName string) error {
+// InitZapLogger sets the package Logger. level is a zap level name: debug, info,
+// warn or error.
+func InitZapLogger(level string, appName string) error {
 	encoderConfig := zapcore.EncoderConfig{
 		TimeKey:      "timestamp",
 		EncodeTime:   zapcore.ISO8601TimeEncoder,
@@ -36,10 +28,13 @@ func InitZapLogger(env string, appName string) error {
 		NameKey:      "app",
 		EncodeName:   zapcore.FullNameEncoder,
 	}
-	level := getLevel(env)
+	zapLevel, err := zapcore.ParseLevel(level)
+	if err != nil {
+		return err
+	}
 
 	config := zap.Config{
-		Level:             zap.NewAtomicLevelAt(level),
+		Level:             zap.NewAtomicLevelAt(zapLevel),
 		EncoderConfig:     encoderConfig,
 		Encoding:          "json",
 		DisableCaller:     false,

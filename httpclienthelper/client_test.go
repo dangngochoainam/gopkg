@@ -19,7 +19,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	_ = loghelper.InitZapLogger("dev", "test")
+	_ = loghelper.InitZapLogger("debug", "test")
 	os.Exit(m.Run())
 }
 

@@ -46,6 +46,7 @@ make mod
 |---|---|
 | `authhelper` | JWT generation and validation; session helpers |
 | `commonhelper` | Shared constants (e.g. context key for trace ID) |
+| `confighelper` | Config loading from YAML defaults and env, validation, `Secret` type that never prints its value |
 | `copyhelper` | Struct copying via `jinzhu/copier`; protobuf copy utilities |
 | `cursorhelper` | Cursor-based pagination encoding/decoding |
 | `gormhelper` | GORM connection setup with functional options |
@@ -67,7 +68,7 @@ make mod
 ```go
 import "github.com/dangngochoainam/gopkg/loghelper"
 
-loghelper.InitZapLogger("prod", "my-service") // "dev" for debug level, "prod" for info level
+loghelper.InitZapLogger("info", "my-service") // debug, info, warn or error
 
 loghelper.Logger.Info("service started")
 
@@ -75,3 +76,34 @@ loghelper.Logger.Info("service started")
 log := loghelper.Logger.WithContext(ctx)
 log.Info("handling request")
 ```
+
+## Loading config
+
+A service declares one struct. `confighelper.Load` fills it from the embedded YAML defaults, then from environment variables (and `.env` if present), and checks the `validate` tags ([go-playground/validator](https://github.com/go-playground/validator)).
+
+```go
+type Config struct {
+	LogLevel string `mapstructure:"log_level" validate:"oneof=debug info warn error"`
+	Database struct {
+		Host     string              `mapstructure:"host" validate:"required"`
+		Password confighelper.Secret `mapstructure:"password" validate:"required"`
+	} `mapstructure:"database"`
+}
+
+cfg := &Config{}
+if err := confighelper.Load(cfg, []byte("log_level: info\n")); err != nil {
+	log.Fatal(err)
+}
+```
+
+An invalid config reports every bad key by env var name, never its value:
+
+```
+invalid config:
+  - DATABASE__HOST: required
+  - DATABASE__PASSWORD: required
+```
+
+- Use `confighelper.Secret` for every secret. It prints `***` through `fmt`, JSON and zap; call `.Reveal()` only where the value is handed to a client library.
+- Never put a secret in the YAML defaults. Leave addresses and credentials out too and mark them `required`, so a missing value stops the service instead of silently pointing at the wrong place.
+- The `port` tag needs an unsigned integer field; it panics on a string.
